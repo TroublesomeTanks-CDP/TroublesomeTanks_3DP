@@ -1,5 +1,7 @@
 ﻿// WINDOW
 bool IS_FULL_SCREEN = true;
+bool IS_FULL_SCREEN = false; // Exclusive fullscreen, which changes the display mode
+bool IS_BORDERLESS_FULL_SCREEN = true; // Borderless window covering the desktop. Overrides IS_FULL_SCREEN when true
 int SCREENWIDTH = 1920;
 int SCREENHEIGHT = 1080;
 

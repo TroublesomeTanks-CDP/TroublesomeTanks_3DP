@@ -123,7 +123,9 @@ namespace Tankontroller
 
             mGraphics.PreferredBackBufferHeight = DGS.Instance.GetInt("SCREENHEIGHT");
             mGraphics.PreferredBackBufferWidth = DGS.Instance.GetInt("SCREENWIDTH");
-            mGraphics.IsFullScreen = DGS.Instance.GetBool("IS_FULL_SCREEN");
+            bool isBorderless = DGS.Instance.GetBool("IS_BORDERLESS_FULL_SCREEN");
+            mGraphics.IsFullScreen = isBorderless || DGS.Instance.GetBool("IS_FULL_SCREEN");
+            mGraphics.HardwareModeSwitch = !isBorderless;
             Window.Title = "TroubleSome Tanks - CDP Edition!";
             CalculateScaleFactor();
         }

@@ -248,6 +248,15 @@ namespace Tankontroller.World
             mCommittedPlacement = new TankPlacement(Transform.Position, Transform.Rotation);
         }
 
+        /// <summary>
+        /// Moves and turns the tank to a stored placement, such as its committed placement.
+        /// </summary>
+        public void RestorePlacement(TankPlacement pPlacement)
+        {
+            Transform.Position = pPlacement.Position;
+            Transform.Rotation = pPlacement.Rotation;
+        }
+
         public void OffsetPosition(Vector2 delta)
         {
             Transform.Position += delta;

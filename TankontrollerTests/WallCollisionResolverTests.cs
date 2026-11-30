@@ -847,6 +847,124 @@ namespace TankontrollerTests
 
         #endregion
 
+        #region Pinned between a wall and another tank
+
+        // A wall above with its bottom face at y = 10, so an unrotated tank centred at (100, 30) is flush under it.
+        // The other tank is turned 45 degrees and sits just off the pinned tank's lower-left corner at (70, 50).
+        private static readonly Vector2 PINNED_TANK_START = new(100f, 30f);
+
+        private static (RectangleAxisAlignedShape, RectangleOrientedShape) CreateWallAndTankPinch()
+        {
+            RectangleAxisAlignedShape wall = CreateAlignedWall(new Vector2(100f, 0f), HORIZONTAL_WALL_SIZE);
+            float otherRotation = MathF.PI / 4f;
+            Vector2 otherSideAxis = new(-MathF.Sin(otherRotation), MathF.Cos(otherRotation));
+            Vector2 otherCentre = new Vector2(70f, 50f) + otherSideAxis * (TANK_WIDTH / 2f + 0.5f);
+            (_, RectangleOrientedShape otherTank) = CreateTank(otherCentre, otherRotation);
+            return (wall, otherTank);
+        }
+
+        [Theory]
+        [InlineData(0.3f)]
+        [InlineData(-0.3f)]
+        public void ResolveFrame_SlidingPrevented_TurningOnSpotPinnedBetweenWallAndTank_KeepsTheTurnClearOfBoth(float pTurn)
+        {
+            (RectangleAxisAlignedShape wall, RectangleOrientedShape otherTank) = CreateWallAndTankPinch();
+            (Transform transform, RectangleOrientedShape shape) = CreateTank(PINNED_TANK_START, pTurn);
+            TankPlacement startOfFrame = new(PINNED_TANK_START, 0f);
+
+            WallCollisionResolver.ResolveFrame(transform, shape, startOfFrame, startOfFrame, new List<CollisionShape> { wall },
+                new List<CollisionShape> { otherTank }, WallSlidingSettings.SlidingPrevented);
+
+            Assert.Equal(pTurn, transform.Rotation);
+            Assert.False(shape.Intersects(wall).HasCollided);
+            Assert.False(shape.Intersects(otherTank).HasCollided);
+        }
+
+        [Theory]
+        [InlineData(1f)]
+        [InlineData(-1f)]
+        public void ResolveFrame_SlidingPrevented_TurningOnSpotPinned_CanTurnAHalfCircleOverManyFrames(float pDirection)
+        {
+            // Mirrors a game frame of turning on the spot: the tank turns 0.04 radians and drifts back about 0.7 units
+            // (like Tank.AdvancedTrackRotation), walls are resolved, then the frame is undone if it touches another tank.
+            (RectangleAxisAlignedShape wall, RectangleOrientedShape otherTank) = CreateWallAndTankPinch();
+            (Transform transform, RectangleOrientedShape shape) = CreateTank(PINNED_TANK_START);
+            List<CollisionShape> walls = new() { wall };
+            List<CollisionShape> otherTanks = new() { otherTank };
+            const float TURN_PER_FRAME = 0.04f;
+            const int FRAMES = 79;
+
+            for (int frame = 0; frame < FRAMES; frame++)
+            {
+                TankPlacement startOfFrame = new(transform.Position, transform.Rotation);
+                transform.Rotation += TURN_PER_FRAME * pDirection;
+                transform.Position -= new Vector2(MathF.Cos(transform.Rotation), MathF.Sin(transform.Rotation)) * 0.7f;
+
+                WallCollisionResolver.ResolveFrame(transform, shape, startOfFrame, startOfFrame, walls, otherTanks, WallSlidingSettings.SlidingPrevented);
+
+                if (shape.Intersects(otherTank).HasCollided)
+                {
+                    transform.Position = startOfFrame.Position;
+                    transform.Rotation = startOfFrame.Rotation;
+                }
+
+                Assert.False(shape.Intersects(wall).HasCollided);
+            }
+
+            Assert.InRange(MathF.Abs(transform.Rotation), TURN_PER_FRAME * FRAMES - 0.001f, TURN_PER_FRAME * FRAMES + 0.001f);
+        }
+
+        [Fact]
+        public void ResolveFrame_SlidingPrevented_TurningOnSpotPinned_WithoutOtherTanks_PushesStraightOutOfTheWall()
+        {
+            // Without the other tank in the list, the push-out ignores it and moves the tank straight down into it,
+            // which is why the other tanks need passing in.
+            (RectangleAxisAlignedShape wall, RectangleOrientedShape otherTank) = CreateWallAndTankPinch();
+            (Transform transform, RectangleOrientedShape shape) = CreateTank(PINNED_TANK_START, 0.3f);
+            TankPlacement startOfFrame = new(PINNED_TANK_START, 0f);
+
+            WallCollisionResolver.ResolveFrame(transform, shape, startOfFrame, startOfFrame, new List<CollisionShape> { wall }, WallSlidingSettings.SlidingPrevented);
+
+            Assert.Equal(PINNED_TANK_START.X, transform.Position.X);
+            Assert.False(shape.Intersects(wall).HasCollided);
+            Assert.True(shape.Intersects(otherTank).HasCollided);
+        }
+
+        [Fact]
+        public void ResolveFrame_SlidingPrevented_TurningAndMovingIntoAnotherTank_KeepsTheTurnAndDropsTheMovement()
+        {
+            (RectangleAxisAlignedShape wall, RectangleOrientedShape otherTank) = CreateWallAndTankPinch();
+            Vector2 towardsOtherTank = new(-6f, 6f);
+            (Transform transform, RectangleOrientedShape shape) = CreateTank(PINNED_TANK_START + towardsOtherTank, 0.3f);
+            TankPlacement startOfFrame = new(PINNED_TANK_START, 0f);
+
+            WallCollisionResolver.ResolveFrame(transform, shape, startOfFrame, startOfFrame, new List<CollisionShape> { wall },
+                new List<CollisionShape> { otherTank }, WallSlidingSettings.SlidingPrevented);
+
+            Assert.Equal(0.3f, transform.Rotation);
+            Assert.False(shape.Intersects(wall).HasCollided);
+            Assert.False(shape.Intersects(otherTank).HasCollided);
+        }
+
+        [Fact]
+        public void ResolveFrame_SlidingPrevented_TurningOnSpotWithATankFarAway_MatchesTurningWithNoTanks()
+        {
+            RectangleAxisAlignedShape wall = CreateAlignedWall(WALL_CENTRE, VERTICAL_WALL_SIZE);
+            (_, RectangleOrientedShape farTank) = CreateTank(new Vector2(-300f, -300f));
+            (Transform withTank, RectangleOrientedShape withTankShape) = CreateTank(new Vector2(60f, 100f), 0.4f);
+            (Transform withoutTank, RectangleOrientedShape withoutTankShape) = CreateTank(new Vector2(60f, 100f), 0.4f);
+            TankPlacement startOfFrame = new(new Vector2(60f, 100f), 0f);
+            List<CollisionShape> walls = new() { wall };
+
+            WallCollisionResolver.ResolveFrame(withTank, withTankShape, startOfFrame, startOfFrame, walls, new List<CollisionShape> { farTank }, WallSlidingSettings.SlidingPrevented);
+            WallCollisionResolver.ResolveFrame(withoutTank, withoutTankShape, startOfFrame, startOfFrame, walls, WallSlidingSettings.SlidingPrevented);
+
+            Assert.Equal(withoutTank.Position, withTank.Position);
+            Assert.Equal(withoutTank.Rotation, withTank.Rotation);
+        }
+
+        #endregion
+
         #region Blocked move and wall faces
 
         [Fact]

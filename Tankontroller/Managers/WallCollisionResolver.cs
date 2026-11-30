@@ -31,6 +31,9 @@ namespace Tankontroller.Managers
         /// <summary> Maximum number of iterations before giving up, to avoid an infinite loop. </summary>
         private const int MAX_PUSH_OUT_STEPS = 200;
 
+        /// <summary> Maximum rounds of pushing a turned tank out of walls and tanks before giving up on keeping the turn. </summary>
+        private const int MAX_PUSH_OUT_ROUNDS = 8;
+
         /// <summary> Distance in pixels the tank is moved per check when looking for where its movement is blocked. Must stay below the thickness of the thinnest wall. </summary>
         private const float MARCH_STEP_PIXELS = 1.0f;
 
@@ -62,7 +65,23 @@ namespace Tankontroller.Managers
         public static void ResolveFrame(Transform pTransform, CollisionShape pTankShape, TankPlacement pStartOfFrame,
             TankPlacement pRestorePlacement, IReadOnlyList<CollisionShape> pWalls, WallSlidingSettings pSettings)
         {
-            if (!IsOverlappingAny(pTankShape, pWalls))
+            ResolveFrame(pTransform, pTankShape, pStartOfFrame, pRestorePlacement, pWalls, Array.Empty<CollisionShape>(), pSettings);
+        }
+
+        /// <summary>
+        /// Moves a tank out of any walls it overlaps after moving, as the other overload does.
+        /// <br></br>
+        /// When sliding is prevented, a tank that turned into a wall or another tank is pushed clear of both, so a tank
+        /// pinned between a wall and another tank, or turning beside another tank, can still turn. Other tanks are never moved.
+        /// If the tank's movement would then take it into another tank, the turn is kept and the movement is dropped.
+        /// </summary>
+        /// <param name="pOtherTanks"> The collision shapes of the other tanks that have not been destroyed. </param>
+        public static void ResolveFrame(Transform pTransform, CollisionShape pTankShape, TankPlacement pStartOfFrame,
+            TankPlacement pRestorePlacement, IReadOnlyList<CollisionShape> pWalls, IReadOnlyList<CollisionShape> pOtherTanks, WallSlidingSettings pSettings)
+        {
+            bool isOverlappingTank = pSettings.PreventSliding && IsOverlappingAny(pTankShape, pOtherTanks);
+
+            if (!IsOverlappingAny(pTankShape, pWalls) && !isOverlappingTank)
             {
                 return;
             }
@@ -74,15 +93,20 @@ namespace Tankontroller.Managers
                 Vector2 movement = movedPosition - pStartOfFrame.Position;
 
                 // Put the tank back to its start position, turned the way it is now. If turning swings it into
-                // a wall, push it straight out of the wall before it is moved.
+                // a wall or another tank, push it clear of both before it is moved.
                 pTransform.Position = pStartOfFrame.Position;
-                if (IsOverlappingAny(pTankShape, pWalls))
+                bool isTurnBlocked = IsOverlappingAny(pTankShape, pWalls) || IsOverlappingAny(pTankShape, pOtherTanks);
+                if (isTurnBlocked && !PushClearOfObstacles(pTransform, pTankShape, pWalls, pOtherTanks))
                 {
+                    pTransform.Position = pStartOfFrame.Position;
+                    pTransform.Rotation = movedRotation;
                     PushOutOfWalls(pTransform, pTankShape, pRestorePlacement, pWalls);
                 }
 
                 if (!IsOverlappingAny(pTankShape, pWalls))
                 {
+                    Vector2 turnedPosition = pTransform.Position;
+                    float turnedRotation = pTransform.Rotation;
                     Vector2 target = pTransform.Position + movement;
                     BlockedMove blockedMove = FindFurthestClearPosition(pTransform, pTankShape, pTransform.Position, target, pWalls);
                     pTransform.Position = blockedMove.Position;
@@ -94,6 +118,13 @@ namespace Tankontroller.Managers
                     if (blockedMove.IsBlocked && pSettings.MaxDeflectionRadians > 0f)
                     {
                         DeflectFromWall(pTransform, pTankShape, blockedMove, movement, pSettings.MaxDeflectionRadians, pWalls);
+                    }
+
+                    // Moving into another tank would get the whole frame undone, turn included, so drop just the movement.
+                    if (IsOverlappingAny(pTankShape, pOtherTanks))
+                    {
+                        pTransform.Position = turnedPosition;
+                        pTransform.Rotation = turnedRotation;
                     }
 
                     if (!IsOverlappingAny(pTankShape, pWalls))
@@ -125,6 +156,61 @@ namespace Tankontroller.Managers
                     pTransform.Rotation = pRestorePlacement.Rotation;
                 }
             }
+        }
+
+        /// <summary>
+        /// Pushes a tank out of every wall and then every other tank it overlaps, repeating the round while a push
+        /// moves it into something else. This lets a tank work its way out of a pinch between a wall and a tank.
+        /// </summary>
+        /// <returns> True if the tank ends clear of all walls and tanks, false if it could not be moved clear </returns>
+        private static bool PushClearOfObstacles(Transform pTransform, CollisionShape pTankShape, IReadOnlyList<CollisionShape> pWalls, IReadOnlyList<CollisionShape> pOtherTanks)
+        {
+            for (int round = 0; round < MAX_PUSH_OUT_ROUNDS; round++)
+            {
+                WallPushOutResult wallResult = PushOutOfEach(pTransform, pTankShape, pWalls);
+                if (wallResult == WallPushOutResult.FAILED)
+                {
+                    return false;
+                }
+
+                WallPushOutResult tankResult = PushOutOfEach(pTransform, pTankShape, pOtherTanks);
+                if (tankResult == WallPushOutResult.FAILED)
+                {
+                    return false;
+                }
+
+                if (wallResult == WallPushOutResult.NO_OVERLAP && tankResult == WallPushOutResult.NO_OVERLAP)
+                {
+                    return true;
+                }
+            }
+
+            return !IsOverlappingAny(pTankShape, pWalls) && !IsOverlappingAny(pTankShape, pOtherTanks);
+        }
+
+        /// <summary>
+        /// Pushes a tank out of each shape in the list once, in list order.
+        /// </summary>
+        /// <returns> FAILED if any push failed, RESOLVED if the tank was moved, or NO_OVERLAP if it overlapped none of them </returns>
+        private static WallPushOutResult PushOutOfEach(Transform pTransform, CollisionShape pTankShape, IReadOnlyList<CollisionShape> pShapes)
+        {
+            WallPushOutResult overallResult = WallPushOutResult.NO_OVERLAP;
+
+            foreach (CollisionShape shape in pShapes)
+            {
+                WallPushOutResult result = PushOutOfWall(pTransform, pTankShape, shape);
+                if (result == WallPushOutResult.FAILED)
+                {
+                    return WallPushOutResult.FAILED;
+                }
+
+                if (result == WallPushOutResult.RESOLVED)
+                {
+                    overallResult = WallPushOutResult.RESOLVED;
+                }
+            }
+
+            return overallResult;
         }
 
         /// <summary>

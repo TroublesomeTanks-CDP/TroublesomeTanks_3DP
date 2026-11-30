@@ -193,15 +193,34 @@ namespace Tankontroller.World
                     }
                 }
 
-                CollisionManager.ResolveTankWallCollisions(tank, mWallColliders, pSeconds);
+                CollisionManager.ResolveTankWallCollisions(tank, mWallColliders, GetOtherTankColliders(tank), pSeconds);
                 ResolveTankCollisions(tank);
 
                 tank.CommitPlacement();
             }
         }
 
+        /// <returns> The collision shapes of every tank other than pTank that has not been destroyed </returns>
+        private List<CollisionShape> GetOtherTankColliders(Tank pTank)
+        {
+            List<CollisionShape> otherTankColliders = new List<CollisionShape>();
+            foreach (Tank otherTank in mTanks)
+            {
+                if (otherTank != pTank && otherTank.GetState() != TankStates.DESTROYED)
+                {
+                    otherTankColliders.Add(otherTank.CollisionShape);
+                }
+            }
+
+            return otherTankColliders;
+        }
+
         /// <summary>
-        /// Puts a tank back to its previous position if it is overlapping another tank that has not been destroyed
+        /// Puts a tank back to its previous position if it is overlapping another tank that has not been destroyed.
+        /// <br></br>
+        /// When sliding is prevented, the tank goes back to its committed placement, which is always clear of walls.
+        /// PutBack is not used then, because its rotation can be from several frames ago (Translate and wall deflection
+        /// do not update it), which can turn the tank into the wall it was just moved clear of.
         /// </summary>
         private void ResolveTankCollisions(Tank pTank)
         {
@@ -214,7 +233,14 @@ namespace Tankontroller.World
 
                 if (pTank.CollisionShape.Intersects(otherTank.CollisionShape).HasCollided)
                 {
-                    pTank.PutBack();
+                    if (CollisionManager.IsWallSlidingPrevented)
+                    {
+                        pTank.RestorePlacement(pTank.CommittedPlacement);
+                    }
+                    else
+                    {
+                        pTank.PutBack();
+                    }
                 }
             }
         }

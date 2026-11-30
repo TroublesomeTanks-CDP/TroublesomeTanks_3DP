@@ -11,6 +11,7 @@ using Tankontroller.World;
 using Tankontroller.World.Particles;
 using Tankontroller.World.Gameplay;
 using static Tankontroller.MapManager;
+using Tankontroller.Managers;
 
 namespace Tankontroller.Scenes
 {
@@ -86,6 +87,108 @@ namespace Tankontroller.Scenes
             Reset();
         }
 
+        //draws the gradient timer between the screen (there might be a better version to do this) 
+        private void DrawTimerBorder(SpriteBatch batch, float progress)
+        {
+            Texture2D pixel = ControllerManager.PixelTex;
+            if (pixel == null)
+                return;
+
+            progress = MathHelper.Clamp(progress, 0f, 1f);
+
+            Rectangle playArea = mWorld.PlayArea;
+            int thickness = 10;
+            int x = playArea.X - thickness;
+            int y = playArea.Y - thickness;
+            int width = playArea.Width + thickness * 2;
+            int height = playArea.Height + thickness * 2;
+
+            Color trackColor = Color.Black * 0.75f;
+            batch.Draw(pixel, new Rectangle(x, y, width, thickness), trackColor);
+            batch.Draw(pixel, new Rectangle(x + width - thickness, y, thickness, height), trackColor);
+            batch.Draw(pixel, new Rectangle(x, y + height - thickness, width, thickness), trackColor);
+            batch.Draw(pixel, new Rectangle(x, y, thickness, height), trackColor);
+            int totalLength = 2 * (width + height);
+            int filledLength = (int)(totalLength * progress);
+
+            // Start bottom-right: up the right, left across the top,
+            // down the left, then right along the bottom.
+            DrawTimerEdge(batch, pixel, x, y, width, height, 0, height, filledLength, totalLength);
+            DrawTimerEdge(batch, pixel, x, y, width, height, height, width, filledLength, totalLength);
+            DrawTimerEdge(batch, pixel, x, y, width, height, height + width, height, filledLength, totalLength);
+            DrawTimerEdge(batch, pixel, x, y, width, height, 2 * height + width, width, filledLength, totalLength);
+        }
+
+        private static void DrawTimerEdge(
+            SpriteBatch batch,
+            Texture2D pixel,
+            int x,
+            int y,
+            int width,
+            int height,
+            int edgeStart,
+            int edgeLength,
+            int elapsedLength,
+            int totalLength)
+        {
+            const int segmentSize = 6;
+            int thickness = 10;
+            int firstVisibleOffset = Math.Clamp(elapsedLength - edgeStart, 0, edgeLength);
+
+            int edgeIndex = edgeStart == 0 ? 0
+                : edgeStart == height ? 1
+                : edgeStart == height + width ? 2
+                : 3;
+
+            for (int offset = firstVisibleOffset; offset < edgeLength; offset += segmentSize)
+            {
+                int length = Math.Min(segmentSize, edgeLength - offset);
+                float gradientPosition = (edgeStart + offset + length / 2f) / totalLength;
+
+                Color color = gradientPosition < 0.5f
+                    ? Color.Lerp(Color.DarkRed, Color.Red, gradientPosition * 2f)
+                    : Color.Lerp(Color.Red, Color.OrangeRed, (gradientPosition - 0.5f) * 2f);
+
+                Rectangle segment;
+
+                switch (edgeIndex)
+                {
+                    case 0: // Right edge, bottom to top
+                        segment = new Rectangle(
+                            x + width - thickness,
+                            y + height - offset - length,
+                            thickness,
+                            length);
+                        break;
+
+                    case 1: // Top edge, right to left
+                        segment = new Rectangle(
+                            x + width - offset - length,
+                            y,
+                            length,
+                            thickness);
+                        break;
+
+                    case 2: // Left edge, top to bottom
+                        segment = new Rectangle(
+                            x,
+                            y + offset,
+                            thickness,
+                            length);
+                        break;
+
+                    default: // Bottom edge, left to right
+                        segment = new Rectangle(
+                            x + offset,
+                            y + height - thickness,
+                            length,
+                            thickness);
+                        break;
+                }
+
+                batch.Draw(pixel, segment, color);
+            }
+        }
         public override void Draw(float pSeconds)
         {
             Tankontroller.Instance().GDM().GraphicsDevice.Clear(Color.CornflowerBlue);
@@ -137,21 +240,22 @@ namespace Tankontroller.Scenes
 
             // Draw timer (top center). We compute remaining time from the configured match length and
             // the timer's total elapsed time (your GameTimer is a count-up).
+            // Replacing the old white timer with a new gradient timer. 
+            // This calls the DrawTimerBorder method inside of GameTimer and calculates how much time is there based on the position of the animated border.
+
+
             if (mGameTimer != null && mGameLengthSeconds > 0.0)
             {
-                TimeSpan elapsed = mGameTimer.GetTotalTime();
-                double remainingSeconds = mGameLengthSeconds - elapsed.TotalSeconds;
-                if (remainingSeconds < 0) remainingSeconds = 0;
-                TimeSpan remaining = TimeSpan.FromSeconds(remainingSeconds);
-                string timeText = string.Format("{0:00}:{1:00}", remaining.Minutes, remaining.Seconds);
-                Vector2 size = SPRITE_FONT.MeasureString(timeText);
-                float x = mBackgroundRectangle.Width / 2f - size.X / 2f;
-                float y = 10f;
-                spriteBatch.DrawString(SPRITE_FONT, timeText, new Vector2(x, y), Color.White);
-            }
+                float elapsedProgress = (float)(
+                    mGameTimer.GetTotalTime().TotalSeconds
+                    / mGameLengthSeconds);
 
+                DrawTimerBorder(spriteBatch, elapsedProgress);
+            }
             spriteBatch.End();
         }
+
+        
 
         public override void Update(float pSeconds)
         {

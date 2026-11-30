@@ -131,6 +131,46 @@ namespace Tankontroller.GUI
         }
 
         /// <summary>
+        /// Used by the timer display. It uses a gradient to showcase the time elapsed. 
+        /// </summary>
+
+        public static void DrawGradientString(
+     SpriteBatch spriteBatch,
+     SpriteFont font,
+     string text,
+     Vector2 position)
+        {
+            if (spriteBatch == null || font == null || string.IsNullOrEmpty(text))
+                return;
+
+            float textWidth = font.MeasureString(text).X;
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                string character = text[i].ToString();
+                float characterX = font.MeasureString(text.Substring(0, i)).X;
+                float characterWidth = font.MeasureString(character).X;
+                float gradientPosition = (characterX + characterWidth / 2f) / textWidth;
+
+                Color color;
+                if (gradientPosition < 0.5f)
+                {
+                    color = Color.Lerp(Color.Red, Color.Yellow, gradientPosition * 2f);
+                }
+                else
+                {
+                    color = Color.Lerp(Color.Yellow, Color.Green, (gradientPosition - 0.5f) * 2f);
+                }
+
+                spriteBatch.DrawString(
+                    font,
+                    character,
+                    new Vector2(position.X + characterX, position.Y),
+                    color);
+            }
+        }
+
+        /// <summary>
         // Draw using provided SpriteBatch. If no font supplied, load game's default handwritingfont.
         // Assumes spriteBatch.Begin() has already been called by caller.
         /// </summary>

@@ -164,7 +164,8 @@ namespace Tankontroller.World
             if(mPickupSpawnTimer <= 0) { AddPickup(); }
             Particles.ParticleManager.Instance().Update(pSeconds);
 
-            // Check collisions for each tank
+            // Settle every tank's position first, so bullets and pickups below are checked against where the tanks
+            // actually end the frame rather than where they moved to before being stopped by a wall or tank.
             foreach (Tank tank in mTanks)
             {
                 if (tank.GetState() == TankStates.DESTROYED)
@@ -174,29 +175,43 @@ namespace Tankontroller.World
 
                 tank.Update(pSeconds);
 
-                // Bullet collisions
-                tank.HandleBulletCollisions(mTanks, mWallColliders);
-
-                // Pickup collisions
-                foreach (Pickup pickup in mPickups)
-                {
-                    // This is to avoid any dead tanks from picking up a pickup
-                    if (tank.GetState() != TankStates.ALIVE)
-                    {
-                        continue;
-                    }
-                    else if (pickup.CollisionShape.Intersects(tank.CollisionShape).HasCollided)
-                    {
-                        pickup.TriggerEffect(tank);
-                        mPickups.Remove(pickup);
-                        break;
-                    }
-                }
-
                 CollisionManager.ResolveTankWallCollisions(tank, mWallColliders, GetOtherTankColliders(tank), pSeconds);
                 ResolveTankCollisions(tank);
 
                 tank.CommitPlacement();
+            }
+
+            foreach (Tank tank in mTanks)
+            {
+                if (tank.GetState() == TankStates.DESTROYED)
+                {
+                    continue;
+                }
+
+                tank.HandleBulletCollisions(mTanks, mWallColliders);
+                HandlePickupCollisions(tank);
+            }
+        }
+
+        /// <summary>
+        /// Gives a living tank the first pickup it is touching, and removes that pickup from the world
+        /// </summary>
+        private void HandlePickupCollisions(Tank pTank)
+        {
+            // This is to avoid any dead tanks from picking up a pickup
+            if (pTank.GetState() != TankStates.ALIVE)
+            {
+                return;
+            }
+
+            foreach (Pickup pickup in mPickups)
+            {
+                if (pickup.CollisionShape.Intersects(pTank.CollisionShape).HasCollided)
+                {
+                    pickup.TriggerEffect(pTank);
+                    mPickups.Remove(pickup);
+                    break;
+                }
             }
         }
 

@@ -64,8 +64,6 @@ namespace Tankontroller.World
             new Vector2(-TANK_HEIGHT / 2, TANK_WIDTH / 2), 
             new Vector2(TANK_HEIGHT / 2 - TANK_FRONT_BUFFER, TANK_WIDTH / 2) };
 
-        private Vector2 mOldPosition;
-        private float mOldRotation;
         private TankPlacement mCommittedPlacement;
 
         private List<Bullet> mBullets;
@@ -105,8 +103,6 @@ namespace Tankontroller.World
             Transform.Position = new Vector2(pXPosition, pYPosition);
             Transform.Rotation = pRotation;
             mCannonRotation = pRotation;
-            mOldPosition = Transform.Position;
-            mOldRotation = Transform.Rotation;
             CommitPlacement();
 
             RectangleShape = new RectangleOrientedShape(Transform, new Vector2((TANK_HEIGHT - TANK_FRONT_BUFFER) * mResolutionScale, TANK_WIDTH * mResolutionScale), 0f, Vector2.Zero);
@@ -140,9 +136,6 @@ namespace Tankontroller.World
 
         /// <summary> The placement the tank had when CommitPlacement was last called, which is the end of the previous frame </summary>
         public TankPlacement CommittedPlacement => mCommittedPlacement;
-
-        /// <summary> The placement that PutBack returns the tank to </summary>
-        public TankPlacement PutBackPlacement => new TankPlacement(mOldPosition, mOldRotation);
 
         public void GetCorners(Vector2[] pCorners)
         {
@@ -226,18 +219,11 @@ namespace Tankontroller.World
 
         public void Rotate(float pRotate)
         {
-            mOldRotation = Transform.Rotation;
             Transform.Rotation += pRotate;
         }
 
         public void RotateCannonLeft(float pSeconds) => mCannonRotation -= BASE_TURRET_ROTATION_ANGLE * pSeconds;
         public void RotateCannonRight(float pSeconds) => mCannonRotation += BASE_TURRET_ROTATION_ANGLE * pSeconds;
-
-        public void PutBack()
-        {
-            Transform.Position = mOldPosition;
-            Transform.Rotation = mOldRotation;
-        }
 
         /// <summary>
         /// Stores the tank's current position and rotation as its committed placement.
@@ -267,7 +253,6 @@ namespace Tankontroller.World
             Vector3 translationVector = new Vector3(distance, 0, 0);
             translationVector = Vector3.Transform(translationVector, Matrix.CreateRotationZ(Transform.Rotation));
             translationVector *= mResolutionScale; // Scale the translation according to the tank's scale
-            mOldPosition = Transform.Position;
             Transform.Position += new Vector2(translationVector.X, translationVector.Y);
         }
 
@@ -528,7 +513,6 @@ namespace Tankontroller.World
             arcLength = pForwards ? arcLength : arcLength * -1;
             Vector3 translationVector = new Vector3(arcLength, 0, 0);
             translationVector = Vector3.Transform(translationVector, Matrix.CreateRotationZ(Transform.Rotation));
-            mOldPosition = Transform.Position;
             Transform.Position += new Vector2(translationVector.X, translationVector.Y);
         }
 

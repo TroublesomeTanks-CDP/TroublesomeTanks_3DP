@@ -229,7 +229,7 @@ namespace TankontrollerTests
         [Fact]
         public void PushOutOfWall_OverlapTooDeepToClear_ReportsFailedAndLeavesTankMoved()
         {
-            // The resolver does not undo its moves on failure, the caller does that with PutBack.
+            // PushOutOfWall does not undo its moves on failure. ResolveFrame does that by restoring the restore placement.
             (Transform transform, RectangleOrientedShape shape) = CreateTank(WALL_CENTRE);
             RectangleAxisAlignedShape wall = CreateAlignedWall(WALL_CENTRE, new Vector2(2000f, 2000f));
 

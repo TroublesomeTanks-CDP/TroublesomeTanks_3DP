@@ -29,19 +29,16 @@ namespace Tankontroller.Managers
 
         /// <summary>
         /// Moves a tank out of every wall it is overlapping, using IsWallSlidingPrevented to decide whether it may slide along them.
-        /// If the tank cannot be moved clear of a wall, it is put back to where it was at the end of the last frame when
-        /// sliding is prevented, or to the placement PutBack would use when sliding is allowed.
+        /// If the tank cannot be moved clear of a wall, it is put back to where it was at the end of the last frame.
         /// </summary>
         /// <param name="pOtherTanks"> The collision shapes of the other tanks that have not been destroyed. When sliding is
         /// prevented, a tank turned into a wall is pushed clear of these too, so it can still turn when pinned against one. </param>
         /// <param name="pSeconds"> The time the frame took, which sets how far a tank may be turned away from a wall. </param>
         public static void ResolveTankWallCollisions(Tank pTank, IReadOnlyList<CollisionShape> pWalls, IReadOnlyList<CollisionShape> pOtherTanks, float pSeconds)
         {
-            TankPlacement restorePlacement = IsWallSlidingPrevented ? pTank.CommittedPlacement : pTank.PutBackPlacement;
-
             WallSlidingSettings settings = new WallSlidingSettings(IsWallSlidingPrevented, WallSlideAllowance, WallDeflectionSpeed * pSeconds);
 
-            WallCollisionResolver.ResolveFrame(pTank.Transform, pTank.CollisionShape, pTank.CommittedPlacement, restorePlacement, pWalls, pOtherTanks, settings);
+            WallCollisionResolver.ResolveFrame(pTank.Transform, pTank.CollisionShape, pTank.CommittedPlacement, pTank.CommittedPlacement, pWalls, pOtherTanks, settings);
         }
     }
 }

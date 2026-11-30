@@ -216,11 +216,8 @@ namespace Tankontroller.World
         }
 
         /// <summary>
-        /// Puts a tank back to its previous position if it is overlapping another tank that has not been destroyed.
-        /// <br></br>
-        /// When sliding is prevented, the tank goes back to its committed placement, which is always clear of walls.
-        /// PutBack is not used then, because its rotation can be from several frames ago (Translate and wall deflection
-        /// do not update it), which can turn the tank into the wall it was just moved clear of.
+        /// Puts a tank back to where it was at the end of the last frame if it is overlapping another tank that has not
+        /// been destroyed. That placement is always clear of walls, so undoing the move never puts the tank in one.
         /// </summary>
         private void ResolveTankCollisions(Tank pTank)
         {
@@ -233,14 +230,7 @@ namespace Tankontroller.World
 
                 if (pTank.CollisionShape.Intersects(otherTank.CollisionShape).HasCollided)
                 {
-                    if (CollisionManager.IsWallSlidingPrevented)
-                    {
-                        pTank.RestorePlacement(pTank.CommittedPlacement);
-                    }
-                    else
-                    {
-                        pTank.PutBack();
-                    }
+                    pTank.RestorePlacement(pTank.CommittedPlacement);
                 }
             }
         }

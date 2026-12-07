@@ -147,7 +147,6 @@ namespace Tankontroller.Scenes
                 }
 
                 //If there is only on player remaining, the GameOverScene is transitioned to
-                //Audio bug is fixed now since we call the Stop() method on tankMoveSound (sfx) playing before we transition to gameOverScene.
                 List<int> remainingTeamsList = remainingTeams();
                 if (remainingTeamsList.Count <= 1)
                 {

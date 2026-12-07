@@ -1,11 +1,5 @@
-﻿using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Audio;
-using Microsoft.Xna.Framework.Graphics;
-using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Tankontroller.World;
-using Tankontroller.World.Bullets;
-using Tankontroller.World.Particles;
 using Tankontroller.World.Shapes;
 
 namespace Tankontroller.Managers
@@ -15,44 +9,36 @@ namespace Tankontroller.Managers
     /// </summary>
     internal static class CollisionManager
     {
+        /// <summary> Whether collision shapes are drawn on screen. Read from the DGS file. </summary>
         public static readonly bool DRAW_COLLISION_SHAPES = DGS.Instance.GetBool("DRAW_COLLISION_SHAPES");
 
         /// <summary>
-        /// This is the collision response for moving a tank away from a wall when a tank collides with a wall
+        /// Whether tanks are stopped from sliding along walls. Starts with the value from the DGS file.
         /// </summary>
-        /// <returns> If the function fails return false, otherwise returns true</returns>
-        static public bool ResolveTankWallCollision(Tank tank, CollisionShape wall)
+        public static bool IsWallSlidingPrevented { get; set; } = DGS.Instance.GetBool("PREVENT_TANK_WALL_SLIDING");
+
+        /// <summary>
+        /// How much of its movement along a wall a stopped tank keeps, from 0 to 1. Starts with the value from the DGS file.
+        /// </summary>
+        public static float WallSlideAllowance { get; set; } = DGS.Instance.GetFloat("TANK_WALL_SLIDE_ALLOWANCE");
+
+        /// <summary>
+        /// How fast, in radians per second, a tank stopped by a wall is turned away from it. Starts with the value from the DGS file.
+        /// </summary>
+        public static float WallDeflectionSpeed { get; set; } = DGS.Instance.GetFloat("TANK_WALL_DEFLECTION_SPEED");
+
+        /// <summary>
+        /// Moves a tank out of every wall it is overlapping, using IsWallSlidingPrevented to decide whether it may slide along them.
+        /// If the tank cannot be moved clear of a wall, it is put back to where it was at the end of the last frame.
+        /// </summary>
+        /// <param name="pOtherTanks"> The collision shapes of the other tanks that have not been destroyed. When sliding is
+        /// prevented, a tank turned into a wall is pushed clear of these too, so it can still turn when pinned against one. </param>
+        /// <param name="pSeconds"> The time the frame took, which sets how far a tank may be turned away from a wall. </param>
+        public static void ResolveTankWallCollisions(Tank pTank, IReadOnlyList<CollisionShape> pWalls, IReadOnlyList<CollisionShape> pOtherTanks, float pSeconds)
         {
-            CollisionEvent collisionEvent = tank.CollisionShape.Intersects(wall);
+            WallSlidingSettings settings = new WallSlidingSettings(IsWallSlidingPrevented, WallSlideAllowance, WallDeflectionSpeed * pSeconds);
 
-            // Nothing to do if there's no collision
-            if (!collisionEvent.HasCollided)
-                return false;
-
-            // Get the collision normal from the collision event (pointing away from the wall).
-            Vector2 normal = collisionEvent.CollisionNormal ?? Vector2.UnitX;
-
-            // Normalize to ensure unit vector (defensive programming, should already be normalized)
-            if (normal.LengthSquared() > 0f)
-            {
-                normal = Vector2.Normalize(normal);
-            }
-
-            // Small iterative nudge until the polygon no longer collides.
-            const float step = 1.0f; // pixels per iteration (tweak for smoothness/accuracy)
-            const int maxSteps = 200; // safety to avoid infinite loop
-            for (int i = 0; i < maxSteps; ++i)
-            {
-                tank.OffsetPosition(normal * step);
-
-                // Re-check collision using the new system
-                if (!tank.CollisionShape.Intersects(wall).HasCollided)
-                    return true;
-            }
-
-            // If resolution failed, revert to previous position (safe fallback)
-            tank.PutBack();
-            return false;
+            WallCollisionResolver.ResolveFrame(pTank.Transform, pTank.CollisionShape, pTank.CommittedPlacement, pTank.CommittedPlacement, pWalls, pOtherTanks, settings);
         }
     }
 }

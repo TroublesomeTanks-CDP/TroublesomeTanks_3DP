@@ -194,12 +194,16 @@ namespace Tankontroller.Scenes
                 List<int> remainingTeamsList = remainingTeams();
                 if (remainingTeamsList.Count <= 1)
                 {
-                    int winner = -1;
-                    if (remainingTeamsList.Count == 1)
-                    {
-                        winner = remainingTeamsList[0];
-                    }
-                    Tankontroller.Instance().SM().Transition(new GameOverScene(BACKGROUND_TEXTURE, mTeams, winner));
+                    mTankMoveSound.Stop();
+
+                    int winner = remainingTeamsList.Count == 1
+                        ? remainingTeamsList[0]
+                        : -1;
+
+                    mGameInstance.SM().Transition(
+                        new GameOverScene(BACKGROUND_TEXTURE, mTeams, winner));
+
+                    return;
                 }
 
                 //Updates the track particles for each tank
@@ -234,9 +238,9 @@ namespace Tankontroller.Scenes
                     if (mGameTimer.GetTotalTime().TotalSeconds >= mGameLengthSeconds)
                     {
                         int winner = DetermineWinnerByHealth();
-                        IGame game = Tankontroller.Instance();
-                        game.GetControllerManager().SetAllTheLEDsWhite();
-                        game.SM().Transition(new GameOverScene(BACKGROUND_TEXTURE, mTeams, winner));
+                        mTankMoveSound.Stop();
+                        mGameInstance.GetControllerManager().SetAllTheLEDsWhite();
+                        mGameInstance.SM().Transition(new GameOverScene(BACKGROUND_TEXTURE, mTeams, winner));
                         return;
                     }
                 }
@@ -266,10 +270,12 @@ namespace Tankontroller.Scenes
                 }
             }
         }
+        // Stop the tank track sound when leaving the game.
         public override void Escape()
         {
             if (Keyboard.GetState().IsKeyDown(Keys.Escape))
             {
+                mTankMoveSound.Stop();
                 mGameInstance.GetControllerManager().SetAllTheLEDsWhite();
                 mGameInstance.SM().Transition(null);
             }

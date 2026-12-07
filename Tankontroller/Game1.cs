@@ -123,7 +123,9 @@ namespace Tankontroller
 
             mGraphics.PreferredBackBufferHeight = DGS.Instance.GetInt("SCREENHEIGHT");
             mGraphics.PreferredBackBufferWidth = DGS.Instance.GetInt("SCREENWIDTH");
-            mGraphics.IsFullScreen = DGS.Instance.GetBool("IS_FULL_SCREEN");
+            bool isBorderless = DGS.Instance.GetBool("IS_BORDERLESS_FULL_SCREEN");
+            mGraphics.IsFullScreen = isBorderless || DGS.Instance.GetBool("IS_FULL_SCREEN");
+            mGraphics.HardwareModeSwitch = !isBorderless;
             Window.Title = "TroubleSome Tanks - CDP Edition!";
             CalculateScaleFactor();
         }
@@ -200,7 +202,9 @@ namespace Tankontroller
         /// <param name="gameTime">Provides a snapshot of timing values.</param>
         protected override void Update(GameTime gameTime)
         {
-            float seconds = 0.001f * gameTime.ElapsedGameTime.Milliseconds;
+            // TotalSeconds is the whole elapsed time. Milliseconds is only the millisecond part, rounded down,
+            // so it read 16ms for a 16.7ms frame and dropped whole seconds after a hitch.
+            float seconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
             mSceneManager.Update(seconds);
             base.Update(gameTime);
         }
@@ -211,7 +215,7 @@ namespace Tankontroller
         /// <param name="gameTime">Provides a snapshot of timing values.</param>
         protected override void Draw(GameTime gameTime)
         {
-            float seconds = 0.001f * gameTime.ElapsedGameTime.Milliseconds;
+            float seconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
             mSceneManager.Draw(seconds);
             base.Draw(gameTime);
         }

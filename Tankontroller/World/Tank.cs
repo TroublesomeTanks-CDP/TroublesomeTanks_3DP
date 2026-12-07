@@ -64,8 +64,7 @@ namespace Tankontroller.World
             new Vector2(-TANK_HEIGHT / 2, TANK_WIDTH / 2), 
             new Vector2(TANK_HEIGHT / 2 - TANK_FRONT_BUFFER, TANK_WIDTH / 2) };
 
-        private Vector2 mOldPosition;
-        private float mOldRotation;
+        private TankPlacement mCommittedPlacement;
 
         private List<Bullet> mBullets;
 
@@ -104,8 +103,7 @@ namespace Tankontroller.World
             Transform.Position = new Vector2(pXPosition, pYPosition);
             Transform.Rotation = pRotation;
             mCannonRotation = pRotation;
-            mOldPosition = Transform.Position;
-            mOldRotation = Transform.Rotation;
+            CommitPlacement();
 
             RectangleShape = new RectangleOrientedShape(Transform, new Vector2((TANK_HEIGHT - TANK_FRONT_BUFFER) * mResolutionScale, TANK_WIDTH * mResolutionScale), 0f, Vector2.Zero);
         }
@@ -135,6 +133,19 @@ namespace Tankontroller.World
         public void SetBulletType(BulletType pBulletType) => BulletType = pBulletType;
 
         public float GetCannonWorldRotation() => mCannonRotation;
+
+        /// <summary> The placement the tank had when CommitPlacement was last called, which is the end of the previous frame </summary>
+        public TankPlacement CommittedPlacement => mCommittedPlacement;
+
+        /// <summary>
+        /// Makes a copy of the tank's collision shape at its committed placement. The copy does not follow the tank,
+        /// so other tanks can be checked against where this tank ended the last frame while it moves this frame.
+        /// </summary>
+        public CollisionShape CreateCommittedCollisionShape()
+        {
+            Transform committedTransform = new Transform(mCommittedPlacement.Position, mCommittedPlacement.Rotation);
+            return new RectangleOrientedShape(committedTransform, RectangleShape.Size, RectangleShape.LocalRotation, RectangleShape.LocalOffset);
+        }
 
         public void GetCorners(Vector2[] pCorners)
         {
@@ -218,17 +229,19 @@ namespace Tankontroller.World
 
         public void Rotate(float pRotate)
         {
-            mOldRotation = Transform.Rotation;
             Transform.Rotation += pRotate;
         }
 
         public void RotateCannonLeft(float pSeconds) => mCannonRotation -= BASE_TURRET_ROTATION_ANGLE * pSeconds;
         public void RotateCannonRight(float pSeconds) => mCannonRotation += BASE_TURRET_ROTATION_ANGLE * pSeconds;
 
-        public void PutBack()
+        /// <summary>
+        /// Stores the tank's current position and rotation as its committed placement.
+        /// Call this once the tank's position is final for the frame.
+        /// </summary>
+        public void CommitPlacement()
         {
-            Transform.Position = mOldPosition;
-            Transform.Rotation = mOldRotation;
+            mCommittedPlacement = new TankPlacement(Transform.Position, Transform.Rotation);
         }
 
         public void OffsetPosition(Vector2 delta)
@@ -241,7 +254,6 @@ namespace Tankontroller.World
             Vector3 translationVector = new Vector3(distance, 0, 0);
             translationVector = Vector3.Transform(translationVector, Matrix.CreateRotationZ(Transform.Rotation));
             translationVector *= mResolutionScale; // Scale the translation according to the tank's scale
-            mOldPosition = Transform.Position;
             Transform.Position += new Vector2(translationVector.X, translationVector.Y);
         }
 
@@ -502,7 +514,6 @@ namespace Tankontroller.World
             arcLength = pForwards ? arcLength : arcLength * -1;
             Vector3 translationVector = new Vector3(arcLength, 0, 0);
             translationVector = Vector3.Transform(translationVector, Matrix.CreateRotationZ(Transform.Rotation));
-            mOldPosition = Transform.Position;
             Transform.Position += new Vector2(translationVector.X, translationVector.Y);
         }
 

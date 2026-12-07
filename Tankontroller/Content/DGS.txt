@@ -1,5 +1,6 @@
 ﻿// WINDOW
-bool IS_FULL_SCREEN = true;
+bool IS_FULL_SCREEN = false; 
+bool IS_BORDERLESS_FULL_SCREEN = true; 
 int SCREENWIDTH = 1920;
 int SCREENHEIGHT = 1080;
 
@@ -22,6 +23,9 @@ float BASE_TURRET_ROTATION_ANGLE = 1.2;
 float BULLET_SPEED = 130;
 int BLAST_DELAY = 15;
 float TRACK_OFFSET = 17;
+bool PREVENT_TANK_WALL_SLIDING = false;
+float TANK_WALL_SLIDE_ALLOWANCE = 0.25; // Share of movement along a wall a stopped tank keeps, 0 to 1. Only used when PREVENT_TANK_WALL_SLIDING is true
+float TANK_WALL_DEFLECTION_SPEED = 1.2; // Radians per second a stopped tank is turned away from the wall. Only used when PREVENT_TANK_WALL_SLIDING is true
 
 // JACK CHARGE
 float MAX_CHARGE = 200;

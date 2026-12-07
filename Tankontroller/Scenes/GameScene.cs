@@ -150,12 +150,16 @@ namespace Tankontroller.Scenes
                 List<int> remainingTeamsList = remainingTeams();
                 if (remainingTeamsList.Count <= 1)
                 {
-                    int winner = -1;
-                    if (remainingTeamsList.Count == 1)
-                    {
-                        winner = remainingTeamsList[0];
-                    }
-                    Tankontroller.Instance().SM().Transition(new GameOverScene(mBackgroundTexture, m_Teams, winner));
+                    tankMoveSound.Stop();
+
+                    int winner = remainingTeamsList.Count == 1
+                        ? remainingTeamsList[0]
+                        : -1;
+
+                    Tankontroller.Instance().SM().Transition(
+                        new GameOverScene(mBackgroundTexture, m_Teams, winner));
+
+                    return;
                 }
 
                 //Updates the track particles for each tank
@@ -192,10 +196,12 @@ namespace Tankontroller.Scenes
                 }
             }
         }
+        //We also call the method stop() on tankMoveSound (sfx) when the escape key is pressed. This is to make sure that the sfx isn't playing when we quit the game
         public override void Escape()
         {
             if (Keyboard.GetState().IsKeyDown(Keys.Escape))
             {
+                tankMoveSound.Stop();
                 mGameInstance.GetControllerManager().SetAllTheLEDsWhite();
                 mGameInstance.SM().Transition(null);
             }

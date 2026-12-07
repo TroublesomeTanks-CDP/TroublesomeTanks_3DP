@@ -166,20 +166,23 @@ namespace Tankontroller.World
 
             // Settle every tank's position first, so bullets and pickups below are checked against where the tanks
             // actually end the frame rather than where they moved to before being stopped by a wall or tank.
-            foreach (Tank tank in mTanks)
+            // No step depends on the order of the tank list: walls are resolved against where the other tanks ended
+            // the last frame, and tank against tank is checked for all tanks together.
+            List<Tank> activeTanks = mTanks.FindAll(tank => tank.GetState() != TankStates.DESTROYED);
+            List<CollisionShape> committedTankShapes = activeTanks.ConvertAll(tank => tank.CreateCommittedCollisionShape());
+
+            for (int i = 0; i < activeTanks.Count; i++)
             {
-                if (tank.GetState() == TankStates.DESTROYED)
-                {
-                    continue;
-                }
+                activeTanks[i].Update(pSeconds);
 
-                tank.Update(pSeconds);
-
-                CollisionManager.ResolveTankWallCollisions(tank, mWallColliders, GetOtherTankColliders(tank), pSeconds);
-                ResolveTankCollisions(tank);
-
-                tank.CommitPlacement();
+                List<CollisionShape> otherTankShapes = new List<CollisionShape>(committedTankShapes);
+                otherTankShapes.RemoveAt(i);
+                CollisionManager.ResolveTankWallCollisions(activeTanks[i], mWallColliders, otherTankShapes, pSeconds);
             }
+
+            TankCollisionResolver.UndoOverlappingMoves(activeTanks.ConvertAll(tank => new TankMove(tank.Transform, tank.CollisionShape, tank.CommittedPlacement)));
+
+            activeTanks.ForEach(tank => tank.CommitPlacement());
 
             foreach (Tank tank in mTanks)
             {
@@ -211,41 +214,6 @@ namespace Tankontroller.World
                     pickup.TriggerEffect(pTank);
                     mPickups.Remove(pickup);
                     break;
-                }
-            }
-        }
-
-        /// <returns> The collision shapes of every tank other than pTank that has not been destroyed </returns>
-        private List<CollisionShape> GetOtherTankColliders(Tank pTank)
-        {
-            List<CollisionShape> otherTankColliders = new List<CollisionShape>();
-            foreach (Tank otherTank in mTanks)
-            {
-                if (otherTank != pTank && otherTank.GetState() != TankStates.DESTROYED)
-                {
-                    otherTankColliders.Add(otherTank.CollisionShape);
-                }
-            }
-
-            return otherTankColliders;
-        }
-
-        /// <summary>
-        /// Puts a tank back to where it was at the end of the last frame if it is overlapping another tank that has not
-        /// been destroyed. That placement is always clear of walls, so undoing the move never puts the tank in one.
-        /// </summary>
-        private void ResolveTankCollisions(Tank pTank)
-        {
-            foreach (Tank otherTank in mTanks)
-            {
-                if (otherTank == pTank || otherTank.GetState() == TankStates.DESTROYED)
-                {
-                    continue;
-                }
-
-                if (pTank.CollisionShape.Intersects(otherTank.CollisionShape).HasCollided)
-                {
-                    pTank.RestorePlacement(pTank.CommittedPlacement);
                 }
             }
         }

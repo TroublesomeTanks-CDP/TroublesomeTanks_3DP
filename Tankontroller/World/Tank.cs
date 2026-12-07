@@ -137,6 +137,16 @@ namespace Tankontroller.World
         /// <summary> The placement the tank had when CommitPlacement was last called, which is the end of the previous frame </summary>
         public TankPlacement CommittedPlacement => mCommittedPlacement;
 
+        /// <summary>
+        /// Makes a copy of the tank's collision shape at its committed placement. The copy does not follow the tank,
+        /// so other tanks can be checked against where this tank ended the last frame while it moves this frame.
+        /// </summary>
+        public CollisionShape CreateCommittedCollisionShape()
+        {
+            Transform committedTransform = new Transform(mCommittedPlacement.Position, mCommittedPlacement.Rotation);
+            return new RectangleOrientedShape(committedTransform, RectangleShape.Size, RectangleShape.LocalRotation, RectangleShape.LocalOffset);
+        }
+
         public void GetCorners(Vector2[] pCorners)
         {
             if (pCorners.Length == 4)
@@ -232,15 +242,6 @@ namespace Tankontroller.World
         public void CommitPlacement()
         {
             mCommittedPlacement = new TankPlacement(Transform.Position, Transform.Rotation);
-        }
-
-        /// <summary>
-        /// Moves and turns the tank to a stored placement, such as its committed placement.
-        /// </summary>
-        public void RestorePlacement(TankPlacement pPlacement)
-        {
-            Transform.Position = pPlacement.Position;
-            Transform.Rotation = pPlacement.Rotation;
         }
 
         public void OffsetPosition(Vector2 delta)
